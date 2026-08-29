@@ -1,6 +1,6 @@
 "use client";
 
-import { X, Instagram, MessageCircle, ExternalLink } from "lucide-react";
+import { X, MessageCircle, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface Profile {
@@ -9,6 +9,14 @@ interface Profile {
   full_name?: string;
   instagram_handle?: string;
 }
+
+const InstagramIcon = (props: any) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+  </svg>
+);
 
 export default function UserProfileModal({
   user,
@@ -56,7 +64,7 @@ export default function UserProfileModal({
                 rel="noopener noreferrer"
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white font-bold text-xs flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all shadow-md"
               >
-                <Instagram className="w-4 h-4" /> Visit @{user.instagram_handle} on Instagram <ExternalLink className="w-3.5 h-3.5" />
+                <InstagramIcon className="w-4 h-4 text-white" /> Visit @{user.instagram_handle} on Instagram <ExternalLink className="w-3.5 h-3.5" />
               </a>
             ) : (
               <div className="text-xs text-white/40 italic bg-white/5 px-4 py-2 rounded-xl border border-white/5">

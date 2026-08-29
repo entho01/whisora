@@ -12,7 +12,6 @@ import {
   Users,
   User,
   Search,
-  Instagram,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -34,6 +33,14 @@ interface Profile {
   instagram_handle?: string;
 }
 
+const InstagramIcon = (props: any) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+  </svg>
+);
+
 const PRESET_GIFS = [
   "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM3h1NWN5aDZxbTlsNXU2YndpeXJ3aG8ydmF5eTJ4NDV2Nm45dTB6dCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HlHFRbmaZtBRhXG/giphy.gif",
   "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNmN2bXg2eWJyd28ybTZlMG1idXljZHA1OHlka2U5ODhndGtxcWFwcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/26u4cqiYI30juCOGY/giphy.gif",
@@ -41,7 +48,6 @@ const PRESET_GIFS = [
   "https://media.giphy.com/media/xT9IgzoKnwFNmISR8I/giphy.gif",
 ];
 
-// Extract YouTube Video ID for embedding
 const getYouTubeEmbedUrl = (text: string) => {
   if (!text) return null;
   const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
@@ -225,7 +231,7 @@ export default function ChatWindow({
                 rel="noreferrer"
                 className="p-2 rounded-full bg-pink-500/20 text-pink-400 hover:bg-pink-500/30 transition flex items-center gap-1 text-xs font-bold px-3 border border-pink-500/30"
               >
-                <Instagram className="w-4 h-4" /> Instagram
+                <InstagramIcon className="w-4 h-4" /> Instagram
               </a>
             )}
           </div>
@@ -307,7 +313,7 @@ export default function ChatWindow({
                           <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
                             @{user.username}
                             {user.instagram_handle && (
-                              <Instagram className="w-3.5 h-3.5 text-pink-400" />
+                              <InstagramIcon className="w-3.5 h-3.5 text-pink-400" />
                             )}
                           </h4>
                           <span className="text-xs text-white/40">{user.full_name || "Whisora Member"}</span>

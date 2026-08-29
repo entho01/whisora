@@ -2,8 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { X, Lock, KeyRound, CheckCircle2, LogOut, Instagram } from "lucide-react";
+import { X, Lock, KeyRound, CheckCircle2, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+
+const InstagramIcon = (props: any) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+  </svg>
+);
 
 export default function ProfileSettingsModal({
   isOpen,
@@ -139,7 +147,7 @@ export default function ProfileSettingsModal({
             {/* Instagram Profile Linking Form */}
             <form onSubmit={handleSaveInstagram} className="flex flex-col gap-2 border-b border-white/10 pb-4">
               <label className="text-xs font-bold text-white flex items-center gap-2">
-                <Instagram className="w-4 h-4 text-pink-500" /> Link Instagram Profile
+                <InstagramIcon className="w-4 h-4 text-pink-500" /> Link Instagram Profile
               </label>
               <div className="flex gap-2">
                 <input
