@@ -153,9 +153,9 @@ export default function Home() {
                 <Users className="w-8 h-8 stroke-1" />
               </div>
               <div>
-                <h4 className="font-bold text-sm text-white">WhatsApp-Style Group & 1-on-1 Chat</h4>
+                <h4 className="font-bold text-sm text-white">Group & 1-on-1 Direct Chat</h4>
                 <p className="text-xs text-white/50 mt-0.5">
-                  Tap to chat privately 1-on-1 or join the group chat to share photos, videos & audio!
+                  Tap to chat privately 1-on-1 or join the community group to share photos, videos & audio!
                 </p>
               </div>
             </div>
