@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Camera, MessageCircle, Home as HomeIcon, Bot, Sparkles, PlusCircle, UserCheck, Settings, Users } from "lucide-react";
+import { Camera, MessageCircle, Home as HomeIcon, Bot, PlusCircle, UserCheck, Settings, Users } from "lucide-react";
 import AIChatBot from "@/components/AIChatBot";
 import ChatWindow from "@/components/ChatWindow";
 import AuthModal from "@/components/AuthModal";
@@ -100,25 +100,6 @@ export default function Home() {
       {/* Main Area */}
       {activeTab === "home" ? (
         <div className="flex-1 overflow-y-auto pt-24 pb-24 px-4 flex flex-col items-center gap-6">
-          {/* Quick AI Prompt banner */}
-          <div
-            onClick={() => setIsAIChatOpen(true)}
-            className="w-full p-4 rounded-3xl bg-gradient-to-r from-purple-900/40 via-pink-900/30 to-purple-900/40 border border-purple-500/30 flex items-center justify-between cursor-pointer hover:scale-[1.02] transition-transform shadow-[0_0_20px_rgba(168,85,247,0.15)]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500">
-                <Bot className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-white flex items-center gap-1">
-                  Ask Whisora AI <Sparkles className="w-3.5 h-3.5 text-pink-400" />
-                </h3>
-                <p className="text-xs text-white/60">Your 24/7 intelligent assistant</p>
-              </div>
-            </div>
-            <span className="text-xs font-semibold text-pink-400 bg-pink-500/10 px-3 py-1.5 rounded-full border border-pink-500/20">Chat</span>
-          </div>
-
           {/* Real Registered Members Bar */}
           <div className="w-full flex flex-col gap-2">
             <div className="flex justify-between items-center text-xs text-white/50 px-1">
@@ -172,9 +153,9 @@ export default function Home() {
                 <Users className="w-8 h-8 stroke-1" />
               </div>
               <div>
-                <h4 className="font-bold text-sm text-white">Community Chat & Media Feed</h4>
+                <h4 className="font-bold text-sm text-white">WhatsApp-Style Group & 1-on-1 Chat</h4>
                 <p className="text-xs text-white/50 mt-0.5">
-                  Tap to share photos, videos, audio, or GIFs directly with registered members!
+                  Tap to chat privately 1-on-1 or join the group chat to share photos, videos & audio!
                 </p>
               </div>
             </div>
@@ -192,6 +173,16 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* Floating AI Chatbot Button (FAB) Over the App */}
+      <button
+        onClick={() => setIsAIChatOpen(true)}
+        className="absolute bottom-20 right-4 z-30 p-3.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-[0_0_25px_rgba(236,72,153,0.6)] hover:scale-110 active:scale-95 transition-all flex items-center gap-2"
+        title="Open Whisora AI Chatbot"
+      >
+        <Bot className="w-6 h-6" />
+        <span className="text-xs font-bold pr-1">AI</span>
+      </button>
 
       {/* Global Bottom Navigation */}
       <nav className="flex justify-around items-center p-3 border-t border-white/10 absolute bottom-0 w-full bg-black/80 backdrop-blur-xl z-20">
@@ -212,11 +203,10 @@ export default function Home() {
         </button>
 
         <button
-          onClick={() => setIsAIChatOpen(true)}
-          className="flex flex-col items-center p-2 text-white/40 hover:text-purple-400 transition-colors relative"
+          onClick={() => setIsRealTimeChatOpen(true)}
+          className="flex flex-col items-center p-2 text-white/40 hover:text-pink-400 transition-colors relative"
         >
-          <Bot className="w-6 h-6 text-purple-400" />
-          <span className="text-[9px] text-purple-400 font-bold mt-0.5">AI</span>
+          <MessageCircle className="w-6 h-6" />
         </button>
       </nav>
 
@@ -235,7 +225,7 @@ export default function Home() {
         onSignOut={handleSignOut}
       />
 
-      {/* Real-time Chat Drawer */}
+      {/* Real-time Chat Drawer (1-on-1 & Group Chat) */}
       <ChatWindow
         isOpen={isRealTimeChatOpen}
         onClose={() => setIsRealTimeChatOpen(false)}

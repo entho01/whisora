@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Paperclip,
   Users,
+  User,
   Search,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -52,14 +53,14 @@ export default function ChatWindow({
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState("");
   const [usersList, setUsersList] = useState<Profile[]>([]);
+  const [chatMode, setChatMode] = useState<"group" | "direct">("group");
   const [selectedRecipient, setSelectedRecipient] = useState<Profile | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
-  const [viewTab, setViewTab] = useState<"chat" | "users">("chat");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const senderName = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0] || "GuestUser";
+  const senderName = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0] || "WhisoraGuest";
 
   useEffect(() => {
     if (!isOpen) return;
@@ -102,7 +103,7 @@ export default function ChatWindow({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [isOpen, selectedRecipient]);
+  }, [isOpen, selectedRecipient, chatMode]);
 
   const handleSendText = async (textToSend?: string, mediaUrl?: string, mediaType?: any) => {
     const text = textToSend ?? inputText;
@@ -113,7 +114,7 @@ export default function ChatWindow({
     const newMsg: Message = {
       sender_name: senderName,
       sender_id: currentUser?.id,
-      receiver_id: selectedRecipient?.id,
+      receiver_id: chatMode === "direct" ? selectedRecipient?.id : undefined,
       content: text,
       media_url: mediaUrl,
       media_type: mediaType,
@@ -123,7 +124,7 @@ export default function ChatWindow({
 
     const { error } = await supabase.from("messages").insert([newMsg]);
     if (error) {
-      console.warn("Supabase message insert:", error.message);
+      console.warn("Supabase insert error:", error.message);
     }
   };
 
@@ -165,11 +166,15 @@ export default function ChatWindow({
   };
 
   const filteredMessages = messages.filter((m) => {
-    if (!selectedRecipient) return true;
-    return (
-      (m.sender_id === currentUser?.id && m.receiver_id === selectedRecipient.id) ||
-      (m.sender_id === selectedRecipient.id && m.receiver_id === currentUser?.id)
-    );
+    if (chatMode === "group") {
+      return !m.receiver_id;
+    } else {
+      if (!selectedRecipient) return false;
+      return (
+        (m.sender_id === currentUser?.id && m.receiver_id === selectedRecipient.id) ||
+        (m.sender_id === selectedRecipient.id && m.receiver_id === currentUser?.id)
+      );
+    }
   });
 
   return (
@@ -189,53 +194,75 @@ export default function ChatWindow({
               </button>
               <div>
                 <h2 className="font-bold text-white text-base flex items-center gap-2">
-                  {selectedRecipient ? `@${selectedRecipient.username}` : "Global Whisora Chat"}
+                  {chatMode === "group"
+                    ? "Whisora Group Chat"
+                    : selectedRecipient
+                    ? `@${selectedRecipient.username}`
+                    : "1-on-1 Direct Messaging"}
                 </h2>
                 <p className="text-xs text-white/50">
-                  {selectedRecipient ? "Direct Message" : "Live Community Sharing"}
+                  {chatMode === "group" ? "All Active Members" : "Private Conversation"}
                 </p>
               </div>
             </div>
+          </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setViewTab(viewTab === "chat" ? "users" : "chat")}
-                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs flex items-center gap-1.5 px-3"
-              >
-                <Users className="w-4 h-4 text-pink-400" />
-                <span>{viewTab === "chat" ? "Find Users" : "Messages"}</span>
-              </button>
-            </div>
+          {/* Mode Selector Tabs (Group Chat vs 1-on-1 DM) */}
+          <div className="flex bg-white/5 p-1 mx-4 mt-3 rounded-xl border border-white/10">
+            <button
+              onClick={() => {
+                setChatMode("group");
+                setSelectedRecipient(null);
+              }}
+              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                chatMode === "group"
+                  ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                  : "text-white/40 hover:text-white"
+              }`}
+            >
+              <Users className="w-4 h-4" /> Group Chat
+            </button>
+
+            <button
+              onClick={() => setChatMode("direct")}
+              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                chatMode === "direct"
+                  ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                  : "text-white/40 hover:text-white"
+              }`}
+            >
+              <User className="w-4 h-4" /> 1-on-1 Chat
+            </button>
           </div>
 
           {!currentUser && (
-            <div className="p-3 bg-purple-900/30 border-b border-purple-500/20 text-xs text-center flex items-center justify-between px-4">
-              <span className="text-white/80">Register or Sign in to get your custom username</span>
+            <div className="p-3 bg-purple-900/30 border-b border-purple-500/20 text-xs text-center flex items-center justify-between px-4 mt-2">
+              <span className="text-white/80">Sign in to participate in Group & 1-on-1 chats</span>
               <button
                 onClick={onOpenAuth}
                 className="px-3 py-1 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600 transition"
               >
-                Sign In / Sign Up
+                Sign In
               </button>
             </div>
           )}
 
-          {/* User Discovery View */}
-          {viewTab === "users" ? (
-            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+          {/* Direct Messaging User Search */}
+          {chatMode === "direct" && !selectedRecipient && (
+            <div className="p-4 flex flex-col gap-3 flex-1 overflow-y-auto">
               <div className="relative">
                 <Search className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Whisora registered members..."
+                  placeholder="Search member to chat 1-on-1..."
                   className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-2.5 rounded-full focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div className="text-xs text-white/40 uppercase font-bold tracking-wider mt-2">
-                Registered Members ({usersList.length})
+                Select Member to Start 1-on-1 Chat ({usersList.length})
               </div>
 
               <div className="flex flex-col gap-2">
@@ -244,10 +271,7 @@ export default function ChatWindow({
                   .map((user) => (
                     <div
                       key={user.id}
-                      onClick={() => {
-                        setSelectedRecipient(user);
-                        setViewTab("chat");
-                      }}
+                      onClick={() => setSelectedRecipient(user)}
                       className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between cursor-pointer hover:bg-white/10 transition"
                     >
                       <div className="flex items-center gap-3">
@@ -260,19 +284,34 @@ export default function ChatWindow({
                         </div>
                       </div>
                       <span className="text-xs text-pink-400 font-semibold bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20">
-                        Message
+                        Chat 1-on-1
                       </span>
                     </div>
                   ))}
               </div>
             </div>
-          ) : (
-            /* Messages Feed */
+          )}
+
+          {/* Messages Feed (Group or Direct Conversation) */}
+          {(chatMode === "group" || selectedRecipient) && (
             <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+              {selectedRecipient && (
+                <div className="flex justify-between items-center text-xs bg-white/5 p-2 px-3 rounded-xl border border-white/10 text-white/60 mb-1">
+                  <span>Chatting privately with <strong>@{selectedRecipient.username}</strong></span>
+                  <button onClick={() => setSelectedRecipient(null)} className="text-pink-400 font-bold underline">
+                    Change Member
+                  </button>
+                </div>
+              )}
+
               {filteredMessages.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center text-white/40 gap-2">
                   <Smile className="w-10 h-10 stroke-1" />
-                  <p>No messages yet. Say hi or send a photo!</p>
+                  <p>
+                    {chatMode === "group"
+                      ? "Group chat is quiet. Say hello to everyone!"
+                      : `Start a 1-on-1 message with @${selectedRecipient?.username}!`}
+                  </p>
                 </div>
               ) : (
                 filteredMessages.map((m, idx) => (
@@ -338,49 +377,55 @@ export default function ChatWindow({
           )}
 
           {/* Input & Media Bar */}
-          <div className="p-3 border-t border-white/10 bg-black/80 flex items-center gap-2">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              className="hidden"
-              accept="image/*,video/*,audio/*,*/*"
-            />
-            
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-              title="Upload Media (Photo/Video/Audio/File)"
-            >
-              <Paperclip className="w-4 h-4" />
-            </button>
+          {(chatMode === "group" || selectedRecipient) && (
+            <div className="p-3 border-t border-white/10 bg-black/80 flex items-center gap-2">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                className="hidden"
+                accept="image/*,video/*,audio/*,*/*"
+              />
+              
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+                title="Upload Media (Photo/Video/Audio/File)"
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
 
-            <button
-              onClick={() => setShowGifPicker(!showGifPicker)}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition text-xs font-bold"
-              title="GIFs"
-            >
-              GIF
-            </button>
+              <button
+                onClick={() => setShowGifPicker(!showGifPicker)}
+                className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition text-xs font-bold"
+                title="GIFs"
+              >
+                GIF
+              </button>
 
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSendText()}
-              placeholder={selectedRecipient ? `Message @${selectedRecipient.username}...` : "Send message or file..."}
-              className="flex-1 bg-white/10 text-white text-sm px-4 py-2.5 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 border border-white/10 placeholder-white/40"
-            />
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSendText()}
+                placeholder={
+                  chatMode === "group"
+                    ? "Message group chat..."
+                    : `Message @${selectedRecipient?.username}...`
+                }
+                className="flex-1 bg-white/10 text-white text-sm px-4 py-2.5 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 border border-white/10 placeholder-white/40"
+              />
 
-            <button
-              onClick={() => handleSendText()}
-              disabled={uploading || (!inputText.trim())}
-              className="p-2.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white disabled:opacity-40 hover:scale-105 transition"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </div>
+              <button
+                onClick={() => handleSendText()}
+                disabled={uploading || (!inputText.trim())}
+                className="p-2.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white disabled:opacity-40 hover:scale-105 transition"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
