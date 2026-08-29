@@ -55,7 +55,13 @@ export default function AuthModal({
           },
         });
 
-        if (error) throw error;
+        if (error) {
+          if (error.message.includes("rate limit")) {
+            throw new Error("Supabase email rate limit reached. Turn off 'Confirm email' in your Supabase Dashboard -> Auth -> Providers -> Email, or sign up with Mobile No.!");
+          }
+          throw error;
+        }
+
         if (data.user) {
           onSuccess(data.user);
           onClose();
@@ -136,7 +142,7 @@ export default function AuthModal({
             </div>
 
             {errorMsg && (
-              <div className="p-3 bg-red-500/20 border border-red-500/30 text-red-400 text-xs rounded-xl text-center">
+              <div className="p-3 bg-red-500/20 border border-red-500/30 text-red-400 text-xs rounded-xl text-center leading-relaxed">
                 {errorMsg}
               </div>
             )}
