@@ -36,7 +36,7 @@ export default function AuthModal({
           return;
         }
 
-        let userEmail = email;
+        let userIdentifier = email;
         if (authMethod === "phone") {
           const cleanPhone = phone.replace(/\D/g, "");
           if (!cleanPhone || cleanPhone.length < 6) {
@@ -44,11 +44,11 @@ export default function AuthModal({
             setLoading(false);
             return;
           }
-          userEmail = `${cleanPhone}@whisora.app`;
+          userIdentifier = `${cleanPhone}@whisora.app`;
         }
 
         const { data, error } = await supabase.auth.signUp({
-          email: userEmail,
+          email: userIdentifier,
           password,
           options: {
             data: { username: username.trim(), phone_number: phone },
@@ -56,25 +56,48 @@ export default function AuthModal({
         });
 
         if (error) {
-          if (error.message.includes("rate limit")) {
-            throw new Error("Supabase email rate limit reached. Turn off 'Confirm email' in your Supabase Dashboard -> Auth -> Providers -> Email, or sign up with Mobile No.!");
+          if (error.message.includes("already registered") || error.message.includes("rate limit")) {
+            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+              email: userIdentifier,
+              password,
+            });
+
+            if (!signInErr && signInData.user) {
+              onSuccess(signInData.user);
+              onClose();
+              return;
+            }
           }
           throw error;
         }
 
         if (data.user) {
-          onSuccess(data.user);
-          onClose();
+          if (data.session) {
+            onSuccess(data.user);
+            onClose();
+          } else {
+            const { data: signInData } = await supabase.auth.signInWithPassword({
+              email: userIdentifier,
+              password,
+            });
+            if (signInData?.user) {
+              onSuccess(signInData.user);
+              onClose();
+            } else {
+              setErrorMsg("Account created! Please click Sign In below to enter.");
+              setIsSignUp(false);
+            }
+          }
         }
       } else {
-        let userEmail = email;
+        let userIdentifier = email;
         if (authMethod === "phone") {
           const cleanPhone = phone.replace(/\D/g, "");
-          userEmail = `${cleanPhone}@whisora.app`;
+          userIdentifier = `${cleanPhone}@whisora.app`;
         }
 
         const { data, error } = await supabase.auth.signInWithPassword({
-          email: userEmail,
+          email: userIdentifier,
           password,
         });
 
@@ -85,7 +108,7 @@ export default function AuthModal({
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Authentication failed. Verify credentials.");
+      setErrorMsg(err.message || "Authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -142,7 +165,7 @@ export default function AuthModal({
             </div>
 
             {errorMsg && (
-              <div className="p-3 bg-red-500/20 border border-red-500/30 text-red-400 text-xs rounded-xl text-center leading-relaxed">
+              <div className="p-3 bg-red-500/20 border border-red-500/30 text-red-400 text-xs rounded-xl text-center">
                 {errorMsg}
               </div>
             )}
@@ -170,7 +193,7 @@ export default function AuthModal({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Mobile Number (e.g. 9876543210)"
+                    placeholder="Mobile Number (e.g. 8887512294)"
                     className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:border-purple-500"
                   />
                 </div>
