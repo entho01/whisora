@@ -12,6 +12,7 @@ import {
   Users,
   User,
   Search,
+  Instagram,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -30,6 +31,7 @@ interface Profile {
   id: string;
   username: string;
   full_name?: string;
+  instagram_handle?: string;
 }
 
 const PRESET_GIFS = [
@@ -39,16 +41,26 @@ const PRESET_GIFS = [
   "https://media.giphy.com/media/xT9IgzoKnwFNmISR8I/giphy.gif",
 ];
 
+// Extract YouTube Video ID for embedding
+const getYouTubeEmbedUrl = (text: string) => {
+  if (!text) return null;
+  const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+  const match = text.match(regExp);
+  return match && match[1] ? `https://www.youtube.com/embed/${match[1]}` : null;
+};
+
 export default function ChatWindow({
   isOpen,
   onClose,
   currentUser,
   onOpenAuth,
+  onViewProfile,
 }: {
   isOpen: boolean;
   onClose: () => void;
   currentUser: any;
   onOpenAuth: () => void;
+  onViewProfile?: (user: Profile) => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState("");
@@ -205,9 +217,20 @@ export default function ChatWindow({
                 </p>
               </div>
             </div>
+
+            {selectedRecipient?.instagram_handle && (
+              <a
+                href={`https://instagram.com/${selectedRecipient.instagram_handle}`}
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-full bg-pink-500/20 text-pink-400 hover:bg-pink-500/30 transition flex items-center gap-1 text-xs font-bold px-3 border border-pink-500/30"
+              >
+                <Instagram className="w-4 h-4" /> Instagram
+              </a>
+            )}
           </div>
 
-          {/* Mode Selector Tabs (Group Chat vs 1-on-1 DM) */}
+          {/* Mode Selector Tabs */}
           <div className="flex bg-white/5 p-1 mx-4 mt-3 rounded-xl border border-white/10">
             <button
               onClick={() => {
@@ -237,7 +260,7 @@ export default function ChatWindow({
 
           {!currentUser && (
             <div className="p-3 bg-purple-900/30 border-b border-purple-500/20 text-xs text-center flex items-center justify-between px-4 mt-2">
-              <span className="text-white/80">Sign in to participate in Group & 1-on-1 chats</span>
+              <span className="text-white/80">Sign in to participate in chats</span>
               <button
                 onClick={onOpenAuth}
                 className="px-3 py-1 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600 transition"
@@ -256,13 +279,13 @@ export default function ChatWindow({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search member to chat 1-on-1..."
+                  placeholder="Search member..."
                   className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-2.5 rounded-full focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div className="text-xs text-white/40 uppercase font-bold tracking-wider mt-2">
-                Select Member to Start 1-on-1 Chat ({usersList.length})
+                Members ({usersList.length})
               </div>
 
               <div className="flex flex-col gap-2">
@@ -271,50 +294,44 @@ export default function ChatWindow({
                   .map((user) => (
                     <div
                       key={user.id}
-                      onClick={() => setSelectedRecipient(user)}
-                      className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between cursor-pointer hover:bg-white/10 transition"
+                      className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between hover:bg-white/10 transition"
                     >
-                      <div className="flex items-center gap-3">
+                      <div
+                        onClick={() => onViewProfile && onViewProfile(user)}
+                        className="flex items-center gap-3 cursor-pointer"
+                      >
                         <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center font-bold text-sm text-white">
                           {user.username[0]?.toUpperCase()}
                         </div>
                         <div>
-                          <h4 className="text-sm font-bold text-white">@{user.username}</h4>
+                          <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                            @{user.username}
+                            {user.instagram_handle && (
+                              <Instagram className="w-3.5 h-3.5 text-pink-400" />
+                            )}
+                          </h4>
                           <span className="text-xs text-white/40">{user.full_name || "Whisora Member"}</span>
                         </div>
                       </div>
-                      <span className="text-xs text-pink-400 font-semibold bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20">
-                        Chat 1-on-1
-                      </span>
+
+                      <button
+                        onClick={() => setSelectedRecipient(user)}
+                        className="text-xs text-pink-400 font-semibold bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20"
+                      >
+                        Message
+                      </button>
                     </div>
                   ))}
               </div>
             </div>
           )}
 
-          {/* Messages Feed (Group or Direct Conversation) */}
+          {/* Messages Feed */}
           {(chatMode === "group" || selectedRecipient) && (
             <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-              {selectedRecipient && (
-                <div className="flex justify-between items-center text-xs bg-white/5 p-2 px-3 rounded-xl border border-white/10 text-white/60 mb-1">
-                  <span>Chatting privately with <strong>@{selectedRecipient.username}</strong></span>
-                  <button onClick={() => setSelectedRecipient(null)} className="text-pink-400 font-bold underline">
-                    Change Member
-                  </button>
-                </div>
-              )}
-
-              {filteredMessages.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-center text-white/40 gap-2">
-                  <Smile className="w-10 h-10 stroke-1" />
-                  <p>
-                    {chatMode === "group"
-                      ? "Group chat is quiet. Say hello to everyone!"
-                      : `Start a 1-on-1 message with @${selectedRecipient?.username}!`}
-                  </p>
-                </div>
-              ) : (
-                filteredMessages.map((m, idx) => (
+              {filteredMessages.map((m, idx) => {
+                const ytEmbedUrl = getYouTubeEmbedUrl(m.content);
+                return (
                   <div
                     key={m.id || idx}
                     className={`flex flex-col ${
@@ -323,12 +340,13 @@ export default function ChatWindow({
                   >
                     <span className="text-[10px] text-white/40 px-1 mb-0.5">{m.sender_name}</span>
                     <div
-                      className={`max-w-[80%] p-3 rounded-2xl text-sm ${
+                      className={`max-w-[85%] p-3 rounded-2xl text-sm ${
                         m.sender_name === senderName
                           ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-br-none"
                           : "bg-white/10 text-white/90 rounded-bl-none border border-white/10"
                       }`}
                     >
+                      {/* Media (Images/Videos/Audio/Files) */}
                       {m.media_url && (
                         <div className="mb-2 rounded-xl overflow-hidden max-w-full">
                           {m.media_type === "image" || m.media_type === "gif" ? (
@@ -344,11 +362,26 @@ export default function ChatWindow({
                           )}
                         </div>
                       )}
+
+                      {/* Text Content */}
                       {m.content && <p>{m.content}</p>}
+
+                      {/* Embedded YouTube Player */}
+                      {ytEmbedUrl && (
+                        <div className="mt-2 rounded-xl overflow-hidden aspect-video w-full bg-black border border-white/10">
+                          <iframe
+                            src={ytEmbedUrl}
+                            title="YouTube video player"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            className="w-full h-full"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
-                ))
-              )}
+                );
+              })}
             </div>
           )}
 
@@ -411,7 +444,7 @@ export default function ChatWindow({
                 onKeyDown={(e) => e.key === "Enter" && handleSendText()}
                 placeholder={
                   chatMode === "group"
-                    ? "Message group chat..."
+                    ? "Message or paste YouTube link..."
                     : `Message @${selectedRecipient?.username}...`
                 }
                 className="flex-1 bg-white/10 text-white text-sm px-4 py-2.5 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 border border-white/10 placeholder-white/40"

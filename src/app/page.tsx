@@ -7,11 +7,13 @@ import AIChatBot from "@/components/AIChatBot";
 import ChatWindow from "@/components/ChatWindow";
 import AuthModal from "@/components/AuthModal";
 import ProfileSettingsModal from "@/components/ProfileSettingsModal";
+import UserProfileModal from "@/components/UserProfileModal";
 
 interface Profile {
   id: string;
   username: string;
   full_name?: string;
+  instagram_handle?: string;
 }
 
 export default function Home() {
@@ -19,6 +21,7 @@ export default function Home() {
   const [isRealTimeChatOpen, setIsRealTimeChatOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [selectedViewUser, setSelectedViewUser] = useState<Profile | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [realMembers, setRealMembers] = useState<Profile[]>([]);
   const [activeTab, setActiveTab] = useState<"home" | "camera">("home");
@@ -126,7 +129,7 @@ export default function Home() {
                 realMembers.map((member) => (
                   <div
                     key={member.id}
-                    onClick={() => setIsRealTimeChatOpen(true)}
+                    onClick={() => setSelectedViewUser(member)}
                     className="flex flex-col items-center gap-1 cursor-pointer shrink-0"
                   >
                     <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-purple-500 to-pink-500">
@@ -155,7 +158,7 @@ export default function Home() {
               <div>
                 <h4 className="font-bold text-sm text-white">Group & 1-on-1 Direct Chat</h4>
                 <p className="text-xs text-white/50 mt-0.5">
-                  Tap to chat privately 1-on-1 or join the community group to share photos, videos & audio!
+                  Tap to chat privately 1-on-1, post YouTube video links, or share photos & audio!
                 </p>
               </div>
             </div>
@@ -225,12 +228,21 @@ export default function Home() {
         onSignOut={handleSignOut}
       />
 
-      {/* Real-time Chat Drawer (1-on-1 & Group Chat) */}
+      {/* Member Profile Modal (Shows Instagram link) */}
+      <UserProfileModal
+        user={selectedViewUser}
+        isOpen={!!selectedViewUser}
+        onClose={() => setSelectedViewUser(null)}
+        onStartChat={() => setIsRealTimeChatOpen(true)}
+      />
+
+      {/* Real-time Chat Drawer */}
       <ChatWindow
         isOpen={isRealTimeChatOpen}
         onClose={() => setIsRealTimeChatOpen(false)}
         currentUser={currentUser}
         onOpenAuth={() => setIsAuthOpen(true)}
+        onViewProfile={(user) => setSelectedViewUser(user)}
       />
 
       {/* Global AI ChatBot Drawer */}
