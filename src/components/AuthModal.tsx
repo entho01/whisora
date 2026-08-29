@@ -36,21 +36,24 @@ export default function AuthModal({
           return;
         }
 
-        const signUpPayload: any = {
+        let userEmail = email;
+        if (authMethod === "phone") {
+          const cleanPhone = phone.replace(/\D/g, "");
+          if (!cleanPhone || cleanPhone.length < 6) {
+            setErrorMsg("Please enter a valid mobile number.");
+            setLoading(false);
+            return;
+          }
+          userEmail = `${cleanPhone}@whisora.app`;
+        }
+
+        const { data, error } = await supabase.auth.signUp({
+          email: userEmail,
           password,
           options: {
             data: { username: username.trim(), phone_number: phone },
           },
-        };
-
-        if (authMethod === "email") {
-          signUpPayload.email = email;
-        } else {
-          const formattedPhone = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
-          signUpPayload.phone = formattedPhone;
-        }
-
-        const { data, error } = await supabase.auth.signUp(signUpPayload);
+        });
 
         if (error) throw error;
         if (data.user) {
@@ -58,15 +61,16 @@ export default function AuthModal({
           onClose();
         }
       } else {
-        let signInPayload: any = { password };
-        if (authMethod === "email") {
-          signInPayload.email = email;
-        } else {
-          const formattedPhone = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
-          signInPayload.phone = formattedPhone;
+        let userEmail = email;
+        if (authMethod === "phone") {
+          const cleanPhone = phone.replace(/\D/g, "");
+          userEmail = `${cleanPhone}@whisora.app`;
         }
 
-        const { data, error } = await supabase.auth.signInWithPassword(signInPayload);
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: userEmail,
+          password,
+        });
 
         if (error) throw error;
         if (data.user) {
@@ -160,7 +164,7 @@ export default function AuthModal({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Mobile Number (e.g. +1234567890)"
+                    placeholder="Mobile Number (e.g. 9876543210)"
                     className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:border-purple-500"
                   />
                 </div>
