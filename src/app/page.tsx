@@ -2,15 +2,17 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Camera, MessageCircle, Home as HomeIcon, Bot, Sparkles, PlusCircle, UserCheck, LogOut } from "lucide-react";
+import { Camera, MessageCircle, Home as HomeIcon, Bot, Sparkles, PlusCircle, UserCheck, Settings } from "lucide-react";
 import AIChatBot from "@/components/AIChatBot";
 import ChatWindow from "@/components/ChatWindow";
 import AuthModal from "@/components/AuthModal";
+import ProfileSettingsModal from "@/components/ProfileSettingsModal";
 
 export default function Home() {
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [isRealTimeChatOpen, setIsRealTimeChatOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"home" | "camera">("home");
 
@@ -31,7 +33,7 @@ export default function Home() {
     setCurrentUser(null);
   };
 
-  const username = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0];
+  const username = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0] || "User";
 
   return (
     <div className="flex-1 flex flex-col h-full relative overflow-hidden bg-black text-white selection:bg-purple-500/30">
@@ -48,13 +50,15 @@ export default function Home() {
 
         <div className="flex items-center gap-2">
           {currentUser ? (
-            <div className="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full border border-pink-500/30 text-xs">
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full border border-pink-500/30 text-xs transition"
+              title="Profile & Settings"
+            >
               <UserCheck className="w-3.5 h-3.5 text-pink-400" />
               <span className="text-white/90 font-bold max-w-[70px] truncate">@{username}</span>
-              <button onClick={handleSignOut} className="ml-1 text-white/40 hover:text-white" title="Sign Out">
-                <LogOut className="w-3 h-3" />
-              </button>
-            </div>
+              <Settings className="w-3 h-3 text-white/40 ml-0.5" />
+            </button>
           ) : (
             <button
               onClick={() => setIsAuthOpen(true)}
@@ -192,6 +196,14 @@ export default function Home() {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onSuccess={(user) => setCurrentUser(user)}
+      />
+
+      {/* Profile Settings & Change Password Modal */}
+      <ProfileSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        currentUser={currentUser}
+        onSignOut={handleSignOut}
       />
 
       {/* Real-time Chat Drawer */}

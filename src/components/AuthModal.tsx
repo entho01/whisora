@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { X, Lock, Mail, User as UserIcon } from "lucide-react";
+import { X, Lock, Mail, User as UserIcon, Phone } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function AuthModal({
@@ -14,8 +14,10 @@ export default function AuthModal({
   onClose: () => void;
   onSuccess: (user: any) => void;
 }) {
+  const [authMethod, setAuthMethod] = useState<"phone" | "email">("phone");
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -34,13 +36,21 @@ export default function AuthModal({
           return;
         }
 
-        const { data, error } = await supabase.auth.signUp({
-          email,
+        const signUpPayload: any = {
           password,
           options: {
-            data: { username: username.trim() },
+            data: { username: username.trim(), phone_number: phone },
           },
-        });
+        };
+
+        if (authMethod === "email") {
+          signUpPayload.email = email;
+        } else {
+          const formattedPhone = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
+          signUpPayload.phone = formattedPhone;
+        }
+
+        const { data, error } = await supabase.auth.signUp(signUpPayload);
 
         if (error) throw error;
         if (data.user) {
@@ -48,10 +58,15 @@ export default function AuthModal({
           onClose();
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        let signInPayload: any = { password };
+        if (authMethod === "email") {
+          signInPayload.email = email;
+        } else {
+          const formattedPhone = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
+          signInPayload.phone = formattedPhone;
+        }
+
+        const { data, error } = await supabase.auth.signInWithPassword(signInPayload);
 
         if (error) throw error;
         if (data.user) {
@@ -60,7 +75,7 @@ export default function AuthModal({
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Authentication failed.");
+      setErrorMsg(err.message || "Authentication failed. Verify credentials.");
     } finally {
       setLoading(false);
     }
@@ -86,8 +101,34 @@ export default function AuthModal({
             <div className="text-center">
               <h2 className="text-2xl font-black italic gradient-text">Whisora</h2>
               <p className="text-xs text-white/50 mt-1">
-                {isSignUp ? "Create your account to share moments" : "Welcome back! Sign in to continue"}
+                {isSignUp ? "Create account via Mobile No. or Email" : "Sign in to your account"}
               </p>
+            </div>
+
+            {/* Auth Method Selector */}
+            <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
+              <button
+                type="button"
+                onClick={() => setAuthMethod("phone")}
+                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                  authMethod === "phone"
+                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                    : "text-white/40 hover:text-white"
+                }`}
+              >
+                <Phone className="w-3.5 h-3.5" /> Mobile No.
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMethod("email")}
+                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                  authMethod === "email"
+                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                    : "text-white/40 hover:text-white"
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" /> Email
+              </button>
             </div>
 
             {errorMsg && (
@@ -111,17 +152,31 @@ export default function AuthModal({
                 </div>
               )}
 
-              <div className="relative">
-                <Mail className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email Address"
-                  className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:border-purple-500"
-                />
-              </div>
+              {authMethod === "phone" ? (
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Mobile Number (e.g. +1234567890)"
+                    className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              ) : (
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email Address"
+                    className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              )}
 
               <div className="relative">
                 <Lock className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
@@ -147,6 +202,7 @@ export default function AuthModal({
             <div className="text-center text-xs text-white/50">
               {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
               <button
+                type="button"
                 onClick={() => setIsSignUp(!isSignUp)}
                 className="text-pink-400 font-bold underline ml-1"
               >
