@@ -1,14 +1,37 @@
 "use client";
 
-import { useState } from "react";
-import { Camera, MessageCircle, Home as HomeIcon, Bot, Sparkles, PlusCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import { Camera, MessageCircle, Home as HomeIcon, Bot, Sparkles, PlusCircle, UserCheck, LogOut } from "lucide-react";
 import AIChatBot from "@/components/AIChatBot";
 import ChatWindow from "@/components/ChatWindow";
+import AuthModal from "@/components/AuthModal";
 
 export default function Home() {
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [isRealTimeChatOpen, setIsRealTimeChatOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"home" | "camera">("home");
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setCurrentUser(session?.user ?? null);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setCurrentUser(null);
+  };
+
+  const username = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0];
 
   return (
     <div className="flex-1 flex flex-col h-full relative overflow-hidden bg-black text-white selection:bg-purple-500/30">
@@ -17,20 +40,41 @@ export default function Home() {
         <button onClick={() => setActiveTab("camera")} className="p-2 rounded-full hover:bg-white/10 transition">
           <Camera className="w-6 h-6 text-white" />
         </button>
+
         <div className="flex flex-col items-center">
           <h1 className="text-2xl font-black italic gradient-text tracking-tighter">Whisora</h1>
           <span className="text-[10px] text-white/50 tracking-widest uppercase italic">share moments</span>
         </div>
-        <button
-          onClick={() => setIsRealTimeChatOpen(true)}
-          className="p-2 rounded-full hover:bg-white/10 transition relative"
-        >
-          <MessageCircle className="w-6 h-6 text-white" />
-          <span className="absolute top-1 right-1 flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-pink-500"></span>
-          </span>
-        </button>
+
+        <div className="flex items-center gap-2">
+          {currentUser ? (
+            <div className="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full border border-pink-500/30 text-xs">
+              <UserCheck className="w-3.5 h-3.5 text-pink-400" />
+              <span className="text-white/90 font-bold max-w-[70px] truncate">@{username}</span>
+              <button onClick={handleSignOut} className="ml-1 text-white/40 hover:text-white" title="Sign Out">
+                <LogOut className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setIsAuthOpen(true)}
+              className="text-xs px-3 py-1 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold shadow-sm"
+            >
+              Sign In
+            </button>
+          )}
+
+          <button
+            onClick={() => setIsRealTimeChatOpen(true)}
+            className="p-2 rounded-full hover:bg-white/10 transition relative"
+          >
+            <MessageCircle className="w-6 h-6 text-white" />
+            <span className="absolute top-1 right-1 flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-pink-500"></span>
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* Main Area */}
@@ -143,8 +187,20 @@ export default function Home() {
         </button>
       </nav>
 
+      {/* Auth Modal (Sign Up / Sign In) */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onSuccess={(user) => setCurrentUser(user)}
+      />
+
       {/* Real-time Chat Drawer */}
-      <ChatWindow isOpen={isRealTimeChatOpen} onClose={() => setIsRealTimeChatOpen(false)} />
+      <ChatWindow
+        isOpen={isRealTimeChatOpen}
+        onClose={() => setIsRealTimeChatOpen(false)}
+        currentUser={currentUser}
+        onOpenAuth={() => setIsAuthOpen(true)}
+      />
 
       {/* Global AI ChatBot Drawer */}
       <AIChatBot isOpen={isAIChatOpen} onClose={() => setIsAIChatOpen(false)} />

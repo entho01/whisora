@@ -4,22 +4,31 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   Send,
-  Image as ImageIcon,
   FileUp,
   Smile,
   X,
   ArrowLeft,
   Paperclip,
+  Users,
+  Search,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface Message {
   id?: string;
   sender_name: string;
+  sender_id?: string;
+  receiver_id?: string;
   content: string;
   media_url?: string;
   media_type?: "image" | "video" | "audio" | "file" | "gif";
   created_at?: string;
+}
+
+interface Profile {
+  id: string;
+  username: string;
+  full_name?: string;
 }
 
 const PRESET_GIFS = [
@@ -29,27 +38,51 @@ const PRESET_GIFS = [
   "https://media.giphy.com/media/xT9IgzoKnwFNmISR8I/giphy.gif",
 ];
 
-export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export default function ChatWindow({
+  isOpen,
+  onClose,
+  currentUser,
+  onOpenAuth,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  currentUser: any;
+  onOpenAuth: () => void;
+}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState("");
-  const [senderName, setSenderName] = useState("WhisoraUser");
+  const [usersList, setUsersList] = useState<Profile[]>([]);
+  const [selectedRecipient, setSelectedRecipient] = useState<Profile | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
+  const [viewTab, setViewTab] = useState<"chat" | "users">("chat");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const senderName = currentUser?.user_metadata?.username || currentUser?.email?.split("@")[0] || "GuestUser";
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const fetchUsers = async () => {
+      const { data } = await supabase.from("profiles").select("*").limit(30);
+      if (data) setUsersList(data);
+    };
+
+    fetchUsers();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const fetchMessages = async () => {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from("messages")
         .select("*")
         .order("created_at", { ascending: true })
         .limit(50);
 
-      if (!error && data) {
-        setMessages(data);
-      }
+      if (data) setMessages(data);
     };
 
     fetchMessages();
@@ -69,7 +102,7 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [isOpen]);
+  }, [isOpen, selectedRecipient]);
 
   const handleSendText = async (textToSend?: string, mediaUrl?: string, mediaType?: any) => {
     const text = textToSend ?? inputText;
@@ -79,6 +112,8 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
 
     const newMsg: Message = {
       sender_name: senderName,
+      sender_id: currentUser?.id,
+      receiver_id: selectedRecipient?.id,
       content: text,
       media_url: mediaUrl,
       media_type: mediaType,
@@ -88,7 +123,7 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
 
     const { error } = await supabase.from("messages").insert([newMsg]);
     if (error) {
-      console.warn("Supabase insert notification:", error.message);
+      console.warn("Supabase message insert:", error.message);
     }
   };
 
@@ -129,6 +164,14 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
     }
   };
 
+  const filteredMessages = messages.filter((m) => {
+    if (!selectedRecipient) return true;
+    return (
+      (m.sender_id === currentUser?.id && m.receiver_id === selectedRecipient.id) ||
+      (m.sender_id === selectedRecipient.id && m.receiver_id === currentUser?.id)
+    );
+  });
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -138,7 +181,7 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
           exit={{ opacity: 0, x: 100 }}
           className="absolute inset-0 z-40 bg-black/95 backdrop-blur-2xl flex flex-col"
         >
-          {/* Header */}
+          {/* Top Header */}
           <div className="flex justify-between items-center p-4 border-b border-white/10 bg-black/80">
             <div className="flex items-center gap-3">
               <button onClick={onClose} className="p-2 rounded-full hover:bg-white/10 text-white">
@@ -146,64 +189,129 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
               </button>
               <div>
                 <h2 className="font-bold text-white text-base flex items-center gap-2">
-                  Whisora Chat <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/30 font-mono">Live</span>
+                  {selectedRecipient ? `@${selectedRecipient.username}` : "Global Whisora Chat"}
                 </h2>
-                <p className="text-xs text-white/50">Instant Real-time Sharing</p>
+                <p className="text-xs text-white/50">
+                  {selectedRecipient ? "Direct Message" : "Live Community Sharing"}
+                </p>
               </div>
             </div>
-            <input
-              type="text"
-              value={senderName}
-              onChange={(e) => setSenderName(e.target.value)}
-              className="text-xs bg-white/10 text-pink-400 px-3 py-1 rounded-full border border-pink-500/30 text-right focus:outline-none"
-              placeholder="Username"
-            />
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setViewTab(viewTab === "chat" ? "users" : "chat")}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs flex items-center gap-1.5 px-3"
+              >
+                <Users className="w-4 h-4 text-pink-400" />
+                <span>{viewTab === "chat" ? "Find Users" : "Messages"}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Messages Feed */}
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-            {messages.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center text-white/40 gap-2">
-                <Smile className="w-10 h-10 stroke-1" />
-                <p>No messages yet. Share a moment!</p>
+          {!currentUser && (
+            <div className="p-3 bg-purple-900/30 border-b border-purple-500/20 text-xs text-center flex items-center justify-between px-4">
+              <span className="text-white/80">Register or Sign in to get your custom username</span>
+              <button
+                onClick={onOpenAuth}
+                className="px-3 py-1 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600 transition"
+              >
+                Sign In / Sign Up
+              </button>
+            </div>
+          )}
+
+          {/* User Discovery View */}
+          {viewTab === "users" ? (
+            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+              <div className="relative">
+                <Search className="w-4 h-4 text-white/40 absolute left-3 top-3.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Whisora registered members..."
+                  className="w-full bg-white/5 border border-white/10 text-white text-sm pl-10 pr-4 py-2.5 rounded-full focus:outline-none focus:border-purple-500"
+                />
               </div>
-            ) : (
-              messages.map((m, idx) => (
-                <div
-                  key={m.id || idx}
-                  className={`flex flex-col ${
-                    m.sender_name === senderName ? "items-end" : "items-start"
-                  }`}
-                >
-                  <span className="text-[10px] text-white/40 px-1 mb-0.5">{m.sender_name}</span>
+
+              <div className="text-xs text-white/40 uppercase font-bold tracking-wider mt-2">
+                Registered Members ({usersList.length})
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {usersList
+                  .filter((u) => u.username.toLowerCase().includes(searchQuery.toLowerCase()))
+                  .map((user) => (
+                    <div
+                      key={user.id}
+                      onClick={() => {
+                        setSelectedRecipient(user);
+                        setViewTab("chat");
+                      }}
+                      className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between cursor-pointer hover:bg-white/10 transition"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center font-bold text-sm text-white">
+                          {user.username[0]?.toUpperCase()}
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-white">@{user.username}</h4>
+                          <span className="text-xs text-white/40">{user.full_name || "Whisora Member"}</span>
+                        </div>
+                      </div>
+                      <span className="text-xs text-pink-400 font-semibold bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20">
+                        Message
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            /* Messages Feed */
+            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+              {filteredMessages.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center text-white/40 gap-2">
+                  <Smile className="w-10 h-10 stroke-1" />
+                  <p>No messages yet. Say hi or send a photo!</p>
+                </div>
+              ) : (
+                filteredMessages.map((m, idx) => (
                   <div
-                    className={`max-w-[80%] p-3 rounded-2xl text-sm ${
-                      m.sender_name === senderName
-                        ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-br-none"
-                        : "bg-white/10 text-white/90 rounded-bl-none border border-white/10"
+                    key={m.id || idx}
+                    className={`flex flex-col ${
+                      m.sender_name === senderName ? "items-end" : "items-start"
                     }`}
                   >
-                    {m.media_url && (
-                      <div className="mb-2 rounded-xl overflow-hidden max-w-full">
-                        {m.media_type === "image" || m.media_type === "gif" ? (
-                          <img src={m.media_url} alt="Shared media" className="w-full object-cover rounded-xl max-h-60" />
-                        ) : m.media_type === "video" ? (
-                          <video src={m.media_url} controls className="w-full rounded-xl max-h-60" />
-                        ) : m.media_type === "audio" ? (
-                          <audio src={m.media_url} controls className="w-full" />
-                        ) : (
-                          <a href={m.media_url} target="_blank" rel="noreferrer" className="underline text-xs flex items-center gap-1">
-                            <FileUp className="w-4 h-4" /> Download File
-                          </a>
-                        )}
-                      </div>
-                    )}
-                    {m.content && <p>{m.content}</p>}
+                    <span className="text-[10px] text-white/40 px-1 mb-0.5">{m.sender_name}</span>
+                    <div
+                      className={`max-w-[80%] p-3 rounded-2xl text-sm ${
+                        m.sender_name === senderName
+                          ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-br-none"
+                          : "bg-white/10 text-white/90 rounded-bl-none border border-white/10"
+                      }`}
+                    >
+                      {m.media_url && (
+                        <div className="mb-2 rounded-xl overflow-hidden max-w-full">
+                          {m.media_type === "image" || m.media_type === "gif" ? (
+                            <img src={m.media_url} alt="Shared media" className="w-full object-cover rounded-xl max-h-60" />
+                          ) : m.media_type === "video" ? (
+                            <video src={m.media_url} controls className="w-full rounded-xl max-h-60" />
+                          ) : m.media_type === "audio" ? (
+                            <audio src={m.media_url} controls className="w-full" />
+                          ) : (
+                            <a href={m.media_url} target="_blank" rel="noreferrer" className="underline text-xs flex items-center gap-1">
+                              <FileUp className="w-4 h-4" /> Download File
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {m.content && <p>{m.content}</p>}
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
+          )}
 
           {/* GIF Picker Modal */}
           {showGifPicker && (
@@ -261,7 +369,7 @@ export default function ChatWindow({ isOpen, onClose }: { isOpen: boolean; onClo
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSendText()}
-              placeholder="Send message or file..."
+              placeholder={selectedRecipient ? `Message @${selectedRecipient.username}...` : "Send message or file..."}
               className="flex-1 bg-white/10 text-white text-sm px-4 py-2.5 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 border border-white/10 placeholder-white/40"
             />
 
