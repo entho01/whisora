@@ -125,8 +125,24 @@ export default function AuthModal({
       });
 
       if (!signUpError && signUpData.user) {
+        // Save profile to Supabase
+        const profileData = {
+          id: signUpData.user.id,
+          username: inputUsername,
+          email: userIdentifier,
+          full_name: inputUsername,
+          phone_number: authMethod === "phone" ? phone : null,
+        };
+
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .upsert([profileData], { onConflict: "id" });
+
+        if (profileError) {
+          console.error("Profile save error:", profileError);
+        }
+
         localStorage.setItem("whisora_custom_user", JSON.stringify(signUpData.user));
-        setErrorMsg(""); // Clear error on success
         onSuccess(signUpData.user);
         onClose();
         return;
@@ -214,22 +230,20 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => setAuthMethod("phone")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
-                  authMethod === "phone"
-                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
-                    : "text-white/40 hover:text-white"
-                }`}
+                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${authMethod === "phone"
+                  ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                  : "text-white/40 hover:text-white"
+                  }`}
               >
                 <Phone className="w-3.5 h-3.5" /> Mobile No.
               </button>
               <button
                 type="button"
                 onClick={() => setAuthMethod("email")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
-                  authMethod === "email"
-                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
-                    : "text-white/40 hover:text-white"
-                }`}
+                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${authMethod === "email"
+                  ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white"
+                  : "text-white/40 hover:text-white"
+                  }`}
               >
                 <Mail className="w-3.5 h-3.5" /> Email
               </button>
